@@ -39,12 +39,12 @@ MouseArea {
     // providers pinned to the bar with a card's pin; with none, the bar shows its usual number (config `summary`)
     readonly property var pins: providers.filter(p => pinStore.pinned.indexOf(p.id) >= 0)
     readonly property bool pinMode: ready && pins.length > 0
-    // the pinned providers that have a reading; one that is down shows "–" and is left out
+    // the pinned providers' readings; a provider that is down, or has no percentage (unlimited), is left out
     readonly property var pinValues: pins.map(p => p.ok ? tightest(p) : null).filter(n => n != null)
     readonly property real shownPercent: pinMode ? Math.max(0, ...pinValues) : worstUsedPercent
     readonly property real usedFraction: Math.min(1, Math.max(0, shownPercent / 100))
-    // as when every provider is down: no pinned provider has a reading
-    readonly property bool failed: pinMode ? pinValues.length === 0 : severity === "error"
+    // as when every provider is down: every pinned provider is down
+    readonly property bool failed: pinMode ? pins.every(p => !p.ok) : severity === "error"
     readonly property color tint: failed ? lu.critical : lu.ramp(usedFraction)
 
     LuSkin {
@@ -241,11 +241,14 @@ MouseArea {
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignVCenter
-                    color: pinItem.used == null ? lu.faint : lu.ramp(pinItem.used / 100)
+                    color: !pinItem.modelData.ok ? lu.critical : pinItem.used == null ? lu.faint : lu.ramp(pinItem.used / 100)
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
                     font.family: Appearance.font.family.numbers
-                    text: pinItem.used == null ? "–" : Math.round(pinItem.used) + "%"
+                    // down "!", unlimited "∞", no percentage otherwise "–"
+                    text: !pinItem.modelData.ok ? "!"
+                        : pinItem.used != null ? Math.round(pinItem.used) + "%"
+                        : (pinItem.modelData.windows || []).some(w => w.note === "unlimited") ? "∞" : "–"
                 }
             }
         }
