@@ -36,14 +36,15 @@ MouseArea {
     readonly property string entryPath: projectRoot + "/src/index.ts"
     readonly property string cachePath: FileUtils.trimFileProtocol(Directories.home) + "/.cache/llm-usage/snapshot.json"
     readonly property string pinPath: (Quickshell.env("XDG_STATE_HOME") || FileUtils.trimFileProtocol(Directories.home) + "/.local/state") + "/llm-usage/bar.json"
-    // providers pinned to the bar with a card's pin; with none, the bar shows the tightest window overall
+    // providers pinned to the bar with a card's pin; with none, the bar shows its usual number (config `summary`)
     readonly property var pins: providers.filter(p => pinStore.pinned.indexOf(p.id) >= 0)
     readonly property bool pinMode: ready && pins.length > 0
-    readonly property real shownPercent: pinMode
-        ? Math.max(0, ...pins.map(p => (p.ok ? tightest(p) : null) ?? 0))
-        : worstUsedPercent
+    // the pinned providers that have a reading; one that is down shows "–" and is left out
+    readonly property var pinValues: pins.map(p => p.ok ? tightest(p) : null).filter(n => n != null)
+    readonly property real shownPercent: pinMode ? Math.max(0, ...pinValues) : worstUsedPercent
     readonly property real usedFraction: Math.min(1, Math.max(0, shownPercent / 100))
-    readonly property bool failed: severity === "error"
+    // as when every provider is down: no pinned provider has a reading
+    readonly property bool failed: pinMode ? pinValues.length === 0 : severity === "error"
     readonly property color tint: failed ? lu.critical : lu.ramp(usedFraction)
 
     LuSkin {
@@ -125,7 +126,7 @@ MouseArea {
 
     // bar label: the card's monogram; an extra Claude account shows its own name ("OSU")
     function pinLabel(p) {
-        return p.id !== lu.baseId(p.id) ? String(p.name).replace(/^\S+\s+/, "").slice(0, 4) : lu.letter(p.id)
+        return p.id !== lu.baseId(p.id) ? String(p.name).replace(/^\S+\s+/, "") : lu.letter(p.id)
     }
 
     // --- capacity summary across providers (Headroom's "3 comfortable · 1 tight") ---
