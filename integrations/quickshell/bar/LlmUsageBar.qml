@@ -35,7 +35,14 @@ MouseArea {
     readonly property string bunPath: "/usr/bin/bun"
     readonly property string entryPath: projectRoot + "/src/index.ts"
     readonly property string cachePath: FileUtils.trimFileProtocol(Directories.home) + "/.cache/llm-usage/snapshot.json"
-    readonly property real usedFraction: Math.min(1, Math.max(0, worstUsedPercent / 100))
+    readonly property string pinPath: (Quickshell.env("XDG_STATE_HOME") || FileUtils.trimFileProtocol(Directories.home) + "/.local/state") + "/llm-usage/bar.json"
+    // providers pinned to the bar with a card's pin; with none, the bar shows the tightest window overall
+    readonly property var pins: providers.filter(p => pinStore.pinned.indexOf(p.id) >= 0)
+    readonly property bool pinMode: ready && pins.length > 0
+    readonly property real shownPercent: pinMode
+        ? Math.max(0, ...pins.map(p => (p.ok ? tightest(p) : null) ?? 0))
+        : worstUsedPercent
+    readonly property real usedFraction: Math.min(1, Math.max(0, shownPercent / 100))
     readonly property bool failed: severity === "error"
     readonly property color tint: failed ? lu.critical : lu.ramp(usedFraction)
 
@@ -107,6 +114,20 @@ MouseArea {
         return [].concat.apply([], rows).map(x => x.p)
     }
 
+    function togglePin(id) {
+        const ids = Array.from(pinStore.pinned)
+        const i = ids.indexOf(id)
+        if (i >= 0) ids.splice(i, 1)
+        else ids.push(id)
+        pinStore.pinned = ids
+        pinFile.writeAdapter()
+    }
+
+    // bar label: the card's monogram; an extra Claude account shows its own name ("OSU")
+    function pinLabel(p) {
+        return p.id !== lu.baseId(p.id) ? String(p.name).replace(/^\S+\s+/, "").slice(0, 4) : lu.letter(p.id)
+    }
+
     // --- capacity summary across providers (Headroom's "3 comfortable · 1 tight") ---
     function tightest(p) {
         const nums = (p.windows || []).map(w => w.usedPercent).filter(n => n != null)
@@ -176,6 +197,7 @@ MouseArea {
         }
 
         StyledText {
+            visible: !root.pinMode
             Layout.alignment: Qt.AlignVCenter
             color: root.ready ? root.tint : Appearance.colors.colOnLayer1
             font.pixelSize: Appearance.font.pixelSize.small
@@ -184,6 +206,47 @@ MouseArea {
             text: root.ready
                 ? (Math.round(root.worstUsedPercent || 0) + "%")
                 : (root.checking ? "…" : "!")
+        }
+
+        // pinned providers side by side: monogram + its tightest window
+        Repeater {
+            model: root.pinMode ? root.pins : []
+            delegate: RowLayout {
+                id: pinItem
+                required property var modelData
+                readonly property var used: modelData.ok ? root.tightest(modelData) : null
+                readonly property color accent: lu.accent(modelData.id)
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 2
+                spacing: 3
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: Math.max(14, pinTag.implicitWidth + 6)
+                    implicitHeight: 14
+                    radius: 7
+                    color: lu.alpha(pinItem.accent, 0.15)
+                    border.width: 1
+                    border.color: lu.alpha(pinItem.accent, 0.7)
+                    StyledText {
+                        id: pinTag
+                        anchors.centerIn: parent
+                        text: root.pinLabel(pinItem.modelData)
+                        textFormat: Text.PlainText // names come from the config
+                        color: pinItem.accent
+                        font.pixelSize: 8
+                        font.weight: Font.Bold
+                    }
+                }
+                StyledText {
+                    Layout.alignment: Qt.AlignVCenter
+                    color: pinItem.used == null ? lu.faint : lu.ramp(pinItem.used / 100)
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: Font.DemiBold
+                    font.family: Appearance.font.family.numbers
+                    text: pinItem.used == null ? "–" : Math.round(pinItem.used) + "%"
+                }
+            }
         }
     }
 
@@ -261,6 +324,29 @@ MouseArea {
         }
     }
 
+    // pins shared by the bars on every screen: a pin on one shows on all.
+    // The watch sees a new file only in a folder that already exists, so make the folder first.
+    property bool pinDirReady: false
+    Process {
+        running: true
+        command: ["mkdir", "-p", root.pinPath.replace(/\/[^\/]*$/, "")]
+        onExited: root.pinDirReady = true
+    }
+    FileView {
+        id: pinFile
+        path: root.pinDirReady ? root.pinPath : ""
+        watchChanges: true
+        onFileChanged: reload()
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound)
+                writeAdapter()
+        }
+        adapter: JsonAdapter {
+            id: pinStore
+            property list<string> pinned: []
+        }
+    }
+
     Component.onCompleted: {
         cacheFile.reload()
         root.refresh(false)
@@ -285,6 +371,11 @@ MouseArea {
             implicitWidth: panel.implicitWidth + Appearance.sizes.elevationMargin * 2
             implicitHeight: panel.implicitHeight + Appearance.sizes.elevationMargin * 2
 
+            // the chip's center when the popup opened: a pin changes the chip's width,
+            // and a popup that followed it would slide out from under the pointer
+            property real chipCenter: 0
+            Component.onCompleted: chipCenter = root.QsWindow?.mapFromItem(root, root.width / 2, 0).x ?? 0
+
             mask: Region {
                 item: panel
             }
@@ -293,7 +384,7 @@ MouseArea {
             margins {
                 left: {
                     if (!popupWindow.vertical)
-                        return Math.max(0, root.QsWindow?.mapFromItem(root, (root.width - popupWindow.implicitWidth) / 2, 0).x ?? 0)
+                        return Math.max(0, popupWindow.chipCenter - popupWindow.implicitWidth / 2)
                     return Appearance.sizes.verticalBarWidth
                 }
                 top: {
@@ -450,6 +541,8 @@ MouseArea {
                                 Layout.fillHeight: true
                                 skin: lu
                                 provider: modelData
+                                pinned: pinStore.pinned.indexOf(modelData.id) >= 0
+                                onTogglePin: root.togglePin(modelData.id)
                             }
                         }
                     }

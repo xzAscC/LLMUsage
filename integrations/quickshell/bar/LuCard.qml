@@ -9,6 +9,9 @@ Rectangle {
     id: card
     property var skin
     property var provider
+    // shown in the bar; the pin toggles it
+    property bool pinned: false
+    signal togglePin()
 
     readonly property bool ok: !!provider.ok
     readonly property bool stale: !!provider.stale
@@ -135,6 +138,20 @@ Rectangle {
                 }
             }
             Item { Layout.fillWidth: true }
+            MaterialSymbol {
+                text: "keep"
+                fill: card.pinned ? 1 : 0
+                iconSize: 13
+                color: card.pinned ? card.skin.ink : pinArea.containsMouse ? card.skin.ink2 : card.skin.faint
+                MouseArea {
+                    id: pinArea
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: card.togglePin()
+                }
+            }
             MaterialSymbol {
                 visible: card.dashboard !== ""
                 text: "open_in_new"
