@@ -1,0 +1,22 @@
+README.md
+  s_946d882b931257::t_452169e848cc45 128
+  s_946d882b931257::t_96a4ae60a2e89b 127
+integrations/quickshell/patches/BarContent.qml
+  s_946d882b931257::t_a4d713a3bd7fe7 108-109,116-119,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6e4525196b912a126a65b8d8ec68be0c4a3b5c4",
+  "prompts": {},
+  "sessions": {
+    "s_946d882b931257": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b013786-bd85-4646-8c37-f8acccea071c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
