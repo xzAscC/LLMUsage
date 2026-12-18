@@ -1,0 +1,33 @@
+integrations/quickshell/bar/LuCard.qml
+  s_946d882b931257::t_2e3c9ad22e8840 12-14
+  s_946d882b931257::t_cea50c432c0b54 142-154
+  s_946d882b931257::t_3ddcd8d3b49adc 141
+integrations/quickshell/bar/LlmUsageBar.qml
+  s_946d882b931257::t_bd5e66e6387432 200,210-249
+  s_946d882b931257::t_b2aedde85d6361 340-343
+  s_946d882b931257::t_0b15cf7274d7f6 327-334,337
+  s_946d882b931257::t_06c62b276b988b 117-130
+  s_946d882b931257::t_4bab40d9210358 38-45
+  s_946d882b931257::t_d8a2da65ea7d69 250,335-336,338-339,344-349
+  s_946d882b931257::t_b6fc03fe6f900d 374-378
+  s_946d882b931257::t_35e41ddfbd4ed5 544-545
+  s_946d882b931257::t_1584a6af53bcb0 387
+README.md
+  s_946d882b931257::t_1e5920c31c3a6b 132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03ba6f92133a749c92ea586f66609d3b4de0b4f1",
+  "prompts": {},
+  "sessions": {
+    "s_946d882b931257": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b013786-bd85-4646-8c37-f8acccea071c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
