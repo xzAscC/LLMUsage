@@ -216,6 +216,8 @@ MouseArea {
                 id: pinItem
                 required property var modelData
                 readonly property var used: modelData.ok ? root.tightest(modelData) : null
+                // waiting: the token expired while its agent runs, not an error (as on the card)
+                readonly property bool down: !modelData.ok && !modelData.waiting
                 readonly property color accent: lu.accent(modelData.id)
                 Layout.alignment: Qt.AlignVCenter
                 Layout.leftMargin: 2
@@ -241,12 +243,12 @@ MouseArea {
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignVCenter
-                    color: !pinItem.modelData.ok ? lu.critical : pinItem.used == null ? lu.faint : lu.ramp(pinItem.used / 100)
+                    color: pinItem.down ? lu.critical : pinItem.used == null ? lu.faint : lu.ramp(pinItem.used / 100)
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
                     font.family: Appearance.font.family.numbers
-                    // down "!", unlimited "∞", no percentage otherwise "–"
-                    text: !pinItem.modelData.ok ? "!"
+                    // down "!", unlimited "∞", no percentage otherwise (or waiting for its agent) "–"
+                    text: pinItem.down ? "!"
                         : pinItem.used != null ? Math.round(pinItem.used) + "%"
                         : (pinItem.modelData.windows || []).some(w => w.note === "unlimited") ? "∞" : "–"
                 }
