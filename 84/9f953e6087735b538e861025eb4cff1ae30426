@@ -1,0 +1,19 @@
+integrations/quickshell/bar/LlmUsageBar.qml
+  s_946d882b931257::t_9dc4195f2100c2 219-220,246,250-251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "849f953e6087735b538e861025eb4cff1ae30426",
+  "prompts": {},
+  "sessions": {
+    "s_946d882b931257": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b013786-bd85-4646-8c37-f8acccea071c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
