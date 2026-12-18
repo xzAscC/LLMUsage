@@ -105,15 +105,21 @@ Item { // Bar content region
             top: parent.top
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
+            // the left group may grow: keep the workspaces in the middle of the screen
+            horizontalCenterOffset: (rightCenterGroup.width - leftCenterGroup.width) / 2
         }
         spacing: 4
 
         BarGroup {
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: root.centerSideModuleWidth
+            // grows to the left when the LLM usage chip gets wide (pinned providers), so Media keeps 100 px
+            implicitWidth: root.useShortenedForm < 2
+                ? Math.max(root.centerSideModuleWidth, centerResources.implicitWidth + llmUsageLoader.Layout.preferredWidth + 100 + 8 + padding * 2)
+                : root.centerSideModuleWidth
 
             Resources {
+                id: centerResources
                 alwaysShowAllResources: root.useShortenedForm === 2
                 Layout.fillWidth: root.useShortenedForm === 2
             }

@@ -125,6 +125,8 @@ Loader {
 
 Also set `projectRoot` (and `bunPath` if needed) near the top of `LlmUsageBar.qml` to match your machine.
 
+Pinned providers make the chip wider. In ii the group around it has a fixed width, so `integrations/quickshell/patches/BarContent.qml` lets that group grow to the left and keeps the workspaces in the middle of the screen.
+
 | Input | Action |
 |-------|--------|
 | Left click | Open the popup (stays open while hovered; closes when the pointer leaves) |
