@@ -15,7 +15,7 @@ No Electron. No cloud account. No global npm install. Just Bun + your existing l
 | Surface | What you get |
 |---------|----------------|
 | **CLI** | Table with pace, JSON, Waybar module, history, token totals, doctor |
-| **Quickshell bar** | Chef-hat gauge + Headroom-style card popup (pace ticks, plan chips, usage + token history) |
+| **Quickshell bar** | Usage percentage (or pinned providers) + Headroom-style card popup (pace ticks, plan chips, usage + token history) |
 | **systemd user timer** | Background refresh, usage history, de-duplicated `notify-send` alerts |
 
 ---
@@ -133,7 +133,7 @@ Pinned providers make the chip wider. In ii the group around it has a fixed widt
 | Right click | Force refresh |
 | Pin on a card | Show that provider in the bar (its tightest window); pin several to see them side by side, unpin all to go back to the usual number (`summary`: the tightest window, or the mean). Kept in `~/.local/state/llm-usage/bar.json`, shared by every screen |
 
-The look follows [Headroom](https://github.com/BioInfo/headroom): a warm cream/espresso palette (light/dark follows ii's dark mode), a chef-hat gauge that fills bottom-up in the tier color, and one card per provider. Each card has a 20-segment olive→amber→terracotta→rust meter with an even-burn pace tick, "resets in … · 12% in reserve / empties ~21:40", plan chip, status dot, and a link to the provider's usage page (`llm-usage doctor` tells which store each login comes from). Cards of similar height share a row, so every row lines up; an unused window reads "not started". The header sums things up ("3 comfortable · 1 tight") and, when one plan runs hot, suggests the one with the most room. The chart button switches to **Usage History**: token tiles (yesterday / 7 / 30 days), a token trend per agent, tokens per model over the last 7 days, and the recorded daily peak per window.
+The look follows [Headroom](https://github.com/BioInfo/headroom): a warm cream/espresso palette (light/dark follows ii's dark mode) and one card per provider. Each card has a 20-segment olive→amber→terracotta→rust meter with an even-burn pace tick, "resets in … · 12% in reserve / empties ~21:40", plan chip, status dot, and a link to the provider's usage page (`llm-usage doctor` tells which store each login comes from). Cards of similar height share a row, so every row lines up; an unused window reads "not started". The header sums things up ("3 comfortable · 1 tight") and, when one plan runs hot, suggests the one with the most room. The chart button switches to **Usage History**: token tiles (yesterday / 7 / 30 days), a token trend per agent, tokens per model over the last 7 days, and the recorded daily peak per window.
 
 Components live next to the widget (`Lu*.qml`); Loader-only integration is unchanged.
 

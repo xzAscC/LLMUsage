@@ -8,8 +8,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 
 /**
- * Self-contained LLM usage bar chip, styled after Headroom: a chef-hat gauge
- * in the bar and a warm card popup (usage + history).
+ * Self-contained LLM usage bar chip, styled after Headroom: a percentage (or
+ * the pinned providers) in the bar and a warm card popup (usage + history).
  * Lives in the LLMUsage project; loaded via Loader from BarContent.
  * Data: ~/.cache/llm-usage/snapshot.json via project-local bun CLI.
  */
@@ -39,13 +39,8 @@ MouseArea {
     // providers pinned to the bar with a card's pin; with none, the bar shows its usual number (config `summary`)
     readonly property var pins: providers.filter(p => pinStore.pinned.indexOf(p.id) >= 0)
     readonly property bool pinMode: ready && pins.length > 0
-    // the pinned providers' readings; a provider that is down, or has no percentage (unlimited), is left out
-    readonly property var pinValues: pins.map(p => p.ok ? tightest(p) : null).filter(n => n != null)
-    readonly property real shownPercent: pinMode ? Math.max(0, ...pinValues) : worstUsedPercent
-    readonly property real usedFraction: Math.min(1, Math.max(0, shownPercent / 100))
-    // as when every provider is down: every pinned provider is down
-    readonly property bool failed: pinMode ? pins.every(p => !p.ok) : severity === "error"
-    readonly property color tint: failed ? lu.critical : lu.ramp(usedFraction)
+    // color of the usual number (no pins): its tier, or critical when every provider is down
+    readonly property color tint: severity === "error" ? lu.critical : lu.ramp(Math.min(1, Math.max(0, worstUsedPercent / 100)))
 
     LuSkin {
         id: lu
@@ -187,15 +182,7 @@ MouseArea {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 4
-
-        LuChefHat {
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 19
-            implicitHeight: 19
-            fraction: root.ready ? Math.max(0.04, root.usedFraction) : 0
-            tint: root.tint
-        }
+        spacing: 6
 
         StyledText {
             visible: !root.pinMode
@@ -220,7 +207,6 @@ MouseArea {
                 readonly property bool down: !modelData.ok && !modelData.waiting
                 readonly property color accent: lu.accent(modelData.id)
                 Layout.alignment: Qt.AlignVCenter
-                Layout.leftMargin: 2
                 spacing: 3
 
                 Rectangle {
