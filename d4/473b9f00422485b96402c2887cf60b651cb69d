@@ -1,0 +1,24 @@
+README.md
+  s_cff19ae673b84f::t_bed174c09b4882 136
+  s_cff19ae673b84f::t_0741b6753edfab 18
+integrations/quickshell/bar/LlmUsageBar.qml
+  s_cff19ae673b84f::t_70b68ccba8736c 42-43
+  s_cff19ae673b84f::t_d73b272d1d8914 185
+  s_cff19ae673b84f::t_0818416a96b51c 11-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4473b9f00422485b96402c2887cf60b651cb69d",
+  "prompts": {},
+  "sessions": {
+    "s_cff19ae673b84f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6dce5b50-1bc5-458a-bdd2-eb920ff53c4e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
