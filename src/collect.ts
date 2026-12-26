@@ -33,7 +33,7 @@ export async function collectUsage(opencode?: AuthFile): Promise<UsageSnapshot> 
     ["openai", () => fetchOpenAI(stores.opencode)],
     ["zai", () => fetchZai(stores.opencode)],
     ["xai", () => fetchXai(stores.opencode)],
-    ["antigravity", () => fetchAntigravity(stores.opencode)],
+    ["antigravity", () => fetchAntigravity({ pools: cfg.antigravity.pools })],
     ["kimi", () => fetchKimi()],
     ["minimax", () => fetchMinimax(stores.opencode)],
   ];

@@ -26,7 +26,7 @@ No Electron. No cloud account. No global npm install. Just Bun + your existing l
 - **OpenAI / Codex (ChatGPT OAuth)** — rate windows, credit balance, **rate-limit reset credits**
 - **GLM / Z.AI Coding Plan** — session 5h + weekly token quotas, plan name
 - **Grok / xAI** — weekly SuperGrok pool + **usage-limit resets**
-- **Google Antigravity** — Gemini and Claude+GPT pools, 5h + weekly each, plan from the paid tier; shown when pi has an Antigravity login. The OAuth client is not in this repo: it comes from `ANTIGRAVITY_CLIENT_ID`/`ANTIGRAVITY_CLIENT_SECRET`, else it is read as text (never run) from the installed pi-antigravity
+- **Google Antigravity** — Gemini 5h + weekly quota via the official `agy` CLI (`agy usage --json`); shown when `agy` is installed. Set `antigravity.pools: "all"` in `config.json` to also show the Claude and GPT pool
 - **Kimi** and **MiniMax** coding plans — optional, shown only when a token/key is configured
 - **Pace vs even burn** on every rolling window: `14% in reserve`, `on pace · lands ~98%`, `8% in deficit · runs out ~21:40`
 - **Stale, not blank** — when a refresh fails, the last good reading stays (dimmed, “as of 2h ago”) for up to 3 days
@@ -46,7 +46,7 @@ One card = one login: the first store that holds a login is used and the others 
 | Claude | `~/.claude/.credentials.json` → pi `anthropic` → OpenCode `anthropic` |
 | OpenAI | `~/.codex/auth.json` → pi `openai-codex` → OpenCode `openai` |
 | Grok / xAI | `~/.grok/auth.json` (grok CLI) → pi `xai` → OpenCode `xai` |
-| Antigravity | pi `antigravity` ([pi-antigravity](https://github.com/Rahularya01/pi-antigravity), `/login antigravity`) |
+| Antigravity | `agy` CLI (`agy usage --json`, `$AGY_BIN` or `PATH` / `~/.local/bin/agy`) |
 | GLM | `$ZAI_API_KEY` / `$ZHIPUAI_API_KEY` / `$GLM_API_KEY` → `~/.z-ai-api-key` → pi `zai` → OpenCode `zai-coding-plan` |
 | Kimi | `$KIMI_TOKEN` → `~/.config/llm-usage/kimi-token` (kimi.com `localStorage.access_token`, ~30 days) |
 | MiniMax | `$MINIMAX_API_KEY` → `~/.minimax-api-key` → pi / OpenCode `minimax` |
@@ -55,7 +55,7 @@ One card = one login: the first store that holds a login is used and the others 
 
 **While the agent runs**, LLMUsage leaves an expired token to it: the card keeps its last reading, greyed, with one line such as "Updates on your next Claude Code message · 2h ago", and the agent refreshes the token on its next request. When LLMUsage does refresh Claude Code's token (no `claude` running), it takes Claude Code's own locks (`<config dir>/.oauth_refresh.lock`, then `<config dir>.lock`, and `<config dir>/.storage-write.lock` for the write), so a session that starts meanwhile waits and re-reads the file. It writes only over the same login: a `/login` or `/logout` made meanwhile wins, and a file that does not parse is left alone. It asks for the login's existing scopes and keeps `refreshTokenExpiresAt` up to date. A stale lock is broken only if it is an empty directory. A collector stopped by a signal starts no new refresh and lets a running one write its token (up to 30 s); a second Ctrl-C a second later exits at once.
 
-**Antigravity:** Google's refresh tokens do not rotate, so while pi runs, LLMUsage gets an access token for its own call and leaves pi's file alone.
+**Antigravity:** LLMUsage runs `agy usage --json` directly and never reads or refreshes Google OAuth tokens.
 
 ---
 
@@ -186,6 +186,7 @@ MIT
   "claude": { "accounts": [{ "name": "OSU", "dir": "~/.claude-alt" }] },
   "openai": { "resetCreditsDisplay": "all" },
   "xai": { "resetCreditsDisplay": "summary" },
+  "antigravity": { "pools": "gemini" },
   "summary": "max",
   "thresholds": { "warn": 70, "crit": 90 },
   "disabled": ["minimax"],
@@ -198,6 +199,7 @@ MIT
 |-----|---------|
 | `claude.accounts` | Extra Claude Code logins (another `CLAUDE_CONFIG_DIR`), each shown as its own card `Claude <name>` with id `anthropic-<name>` |
 | `*.resetCreditsDisplay` | `"all"` lists every reset credit / expiry; `"summary"` shows `4 available · next exp 7/18` |
+| `antigravity.pools` | `"gemini"` (default) shows Gemini 5h + Weekly only; `"all"` also includes the Claude and GPT pool |
 | `summary` | Bar number: `"max"` = tightest window (default), `"avg"` = mean across providers |
 | `thresholds` | Ring / Waybar colour levels |
 | `disabled` | Provider ids to skip: `anthropic`, `anthropic-<name>`, `openai`, `zai`, `xai`, `antigravity`, `kimi`, `minimax` |

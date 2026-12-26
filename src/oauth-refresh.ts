@@ -16,7 +16,7 @@ import {
   getOAuth,
   loadAuth,
 } from "./auth.ts";
-import { opencodeAuthPath, piAgentDir } from "./paths.ts";
+import { opencodeAuthPath } from "./paths.ts";
 import { fetchJson } from "./util.ts";
 
 const OPENAI_TOKEN_URL = "https://auth.openai.com/oauth/token";
@@ -25,8 +25,6 @@ const OPENAI_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 const XAI_TOKEN_URL = "https://auth.x.ai/oauth2/token";
 /** OpenCode's xAI OAuth client; the Grok CLI stores its own id in ~/.grok/auth.json. */
 export const XAI_OPENCODE_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828";
-
-const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 
 const SKEW_MS = 120_000;
 const REFRESH_LOCK_POLL_MS = 25;
@@ -110,64 +108,6 @@ export function xaiRefresher(clientId = XAI_OPENCODE_CLIENT_ID) {
     const resp = await postRefresh(XAI_TOKEN_URL, clientId, oauth.refresh);
     return applyTokenResponse(oauth, resp);
   };
-}
-
-/**
- * Google's Antigravity desktop OAuth client, which made pi's login. It is a
- * public installed-app client, but it is not stored in this repo: it comes
- * from $ANTIGRAVITY_CLIENT_ID/$ANTIGRAVITY_CLIENT_SECRET, else it is read
- * (as text, never run) from the pi-antigravity extension installed in pi.
- */
-export async function antigravityClient(): Promise<{ id: string; secret: string }> {
-  // the same lookup as pi-antigravity's antigravityEnv(), per constant
-  const env = (name: string) => process.env[`ANTIGRAVITY_${name}`] || process.env[`NOAGY_${name}`];
-  const id = env("CLIENT_ID");
-  const secret = env("CLIENT_SECRET");
-  if (id && secret) return { id, secret };
-  const path = join(piAgentDir(), "npm", "node_modules", "pi-antigravity", "src", "auth", "oauth.ts");
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch {
-    throw new Error(
-      "Antigravity OAuth client not found: install pi-antigravity in pi, or set ANTIGRAVITY_CLIENT_ID and ANTIGRAVITY_CLIENT_SECRET",
-    );
-  }
-  const client = { id: id || piConstant(text, "CLIENT_ID"), secret: secret || piConstant(text, "CLIENT_SECRET") };
-  if (client.id && client.secret) return client as { id: string; secret: string };
-  throw new Error(
-    "Antigravity OAuth client: could not read CLIENT_ID/CLIENT_SECRET from pi-antigravity; set ANTIGRAVITY_CLIENT_ID and ANTIGRAVITY_CLIENT_SECRET",
-  );
-}
-
-/**
- * `export const NAME = env("NAME") || atob("ab" + "cd");` → atob("abcd"), or a
- * plain string literal. Reading the text keeps a third-party package's code
- * out of the process that holds every agent's tokens.
- */
-export function piConstant(text: string, name: string): string | null {
-  const m = new RegExp(`export const ${name}\\s*=([^;]*);`).exec(text);
-  if (!m) return null;
-  const expr = m[1]!;
-  const at = expr.indexOf("atob(");
-  const part = at >= 0 ? expr.slice(at + 5) : expr.slice(expr.lastIndexOf("||") + 1);
-  const literal = [...part.matchAll(/"([^"\\]*)"|'([^'\\]*)'/g)].map((x) => x[1] ?? x[2]).join("");
-  if (!literal) return null;
-  try {
-    return at >= 0 ? atob(literal) : literal;
-  } catch {
-    return null;
-  }
-}
-
-
-export async function googleRefresher(
-  oauth: OAuthCredential,
-): Promise<OAuthCredential> {
-  if (!oauth.refresh) throw new Error("Antigravity OAuth missing refresh token");
-  const client = await antigravityClient();
-  const resp = await postRefresh(GOOGLE_TOKEN_URL, client.id, oauth.refresh, client.secret);
-  return applyTokenResponse(oauth, resp);
 }
 
 export function persistOAuthProvider(

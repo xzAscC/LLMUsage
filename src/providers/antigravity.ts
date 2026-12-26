@@ -1,80 +1,105 @@
-import type { AuthFile } from "../auth.ts";
-import {
-  antigravitySources,
-  callWithOAuth,
-  loadStores,
-  shortMessage,
-  type OAuthSource,
-} from "../credentials.ts";
-import { googleRefresher } from "../oauth-refresh.ts";
+import { accessSync, constants } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { loadConfig, type AntigravityPools } from "../config.ts";
+import { shortMessage } from "../credentials.ts";
 import { finalizeProvider } from "../severity.ts";
 import type { ProviderStatus, UsageWindow } from "../types.ts";
-import { clampPercent, fetchJson, secondsUntil } from "../util.ts";
+import { clampPercent, secondsUntil } from "../util.ts";
 
 /**
- * Google Antigravity (pi-antigravity extension, `/login antigravity`).
- * Quota lives in shared pools — Gemini and Claude+GPT — each with a 5h and a
- * weekly bucket, read from Cloud Code Assist's retrieveUserQuotaSummary.
+ * Google Antigravity quota via the official `agy` CLI (`agy usage --json`).
+ * Defaults to the Gemini pool (5h + Weekly); set `antigravity.pools: "all"` in
+ * config.json to also include the Claude and GPT pool.
  */
-const ENDPOINTS = [
-  "https://daily-cloudcode-pa.googleapis.com",
-  "https://daily-cloudcode-pa.sandbox.googleapis.com",
-  "https://cloudcode-pa.googleapis.com",
-];
+const AGY_TIMEOUT_MS = 15_000;
 
-// same wire fingerprint as pi-antigravity, so the endpoint treats us like the CLI
-const USER_AGENT =
-  "antigravity/cli/1.2.4 (aidev_client; os_type=linux; arch=amd64; cl=982146307; auth_method=consumer)";
-
-interface QuotaBucket {
-  bucketId?: string;
-  displayName?: string;
-  window?: string;
-  resetTime?: string;
-  remainingFraction?: number;
-}
-
-interface QuotaSummary {
-  groups?: { displayName?: string; buckets?: QuotaBucket[] }[];
-}
-
-interface Tier {
+export interface AgyBucket {
   id?: string;
   name?: string;
+  description?: string;
+  window?: string;
+  remaining_fraction?: number;
+  reset_time?: string;
 }
 
-interface LoadCodeAssist {
-  currentTier?: Tier;
-  paidTier?: Tier;
+export interface AgyGroup {
+  name?: string;
+  description?: string;
+  buckets?: AgyBucket[];
 }
 
-/**
- * POST to the first endpoint that answers; 403/404/429/5xx fall through to
- * the next. If none answers, throw the error that says most: a
- * SUBSCRIPTION_REQUIRED from any endpoint, else the last one.
- */
-async function post<T>(path: string, token: string, body: unknown): Promise<T> {
-  let last: unknown;
-  let telling: unknown;
-  for (const base of ENDPOINTS) {
-    try {
-      return await fetchJson<T>(`${base}${path}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "User-Agent": USER_AGENT,
-        },
-        body: JSON.stringify(body),
-      });
-    } catch (err) {
-      if (/HTTP 401/.test(String(err))) throw err;
-      if (/SUBSCRIPTION_REQUIRED/i.test(String(err))) telling ??= err;
-      last = err;
-    }
+export interface AgyUsageOutput {
+  status?: string;
+  error?: string;
+  response?: string;
+  command?: {
+    name?: string;
+    data?: {
+      description?: string;
+      groups?: AgyGroup[];
+    };
+  };
+}
+
+export interface AgyRunResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+}
+
+export type AgyRunner = (bin: string) => Promise<AgyRunResult>;
+
+/** Locate the `agy` CLI binary, or null when not installed. */
+export function agyBinary(): string | null {
+  if (process.env.AGY_BIN !== undefined) {
+    return process.env.AGY_BIN.trim() || null;
   }
-  throw telling ?? last;
+  const onPath = Bun.which("agy");
+  if (onPath) return onPath;
+  const fallback = join(homedir(), ".local", "bin", "agy");
+  try {
+    accessSync(fallback, constants.X_OK);
+    return fallback;
+  } catch {
+    return null;
+  }
+}
+
+export async function runAgyUsage(
+  bin: string,
+  timeoutMs = AGY_TIMEOUT_MS,
+): Promise<AgyRunResult> {
+  const proc = Bun.spawn([bin, "usage", "--json"], {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]).then(([stdout, stderr, exitCode]) => ({ stdout, stderr, exitCode }));
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // already exited
+      }
+      reject(new Error(`agy usage timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([done, timeout]);
+  } catch (err) {
+    // avoid unhandled rejection if streams close with an error after kill
+    done.catch(() => {});
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function slug(s: string): string {
@@ -82,10 +107,10 @@ function slug(s: string): string {
 }
 
 /** "18000s" (proto Duration), "5h", "weekly", … → seconds, for the pace tick. */
-function windowSeconds(b: QuotaBucket): number | undefined {
+function windowSeconds(b: AgyBucket): number | undefined {
   const dur = /^(\d+(?:\.\d+)?)s$/.exec((b.window || "").trim());
   if (dur) return Number(dur[1]);
-  const text = `${b.window || ""} ${b.displayName || ""} ${b.bucketId || ""}`.toLowerCase();
+  const text = `${b.window || ""} ${b.name || ""} ${b.id || ""}`.toLowerCase();
   const hours = /(\d+)\s*-?\s*h(?:ou)?r?s?\b/.exec(text);
   if (hours) return Number(hours[1]) * 3600;
   if (/week/.test(text)) return 7 * 86400;
@@ -94,34 +119,46 @@ function windowSeconds(b: QuotaBucket): number | undefined {
 }
 
 /** "Gemini Models" + "Five Hour Limit Remaining" (18000s) → "Gemini 5h" */
-function bucketLabel(pool: string, b: QuotaBucket, secs?: number): string {
+function bucketLabel(pool: string, b: AgyBucket, secs?: number): string {
   const name = pool.replace(/\s+models?$/i, "");
   const span =
     secs === 7 * 86400
       ? "Weekly"
       : secs && secs < 86400 && secs % 3600 === 0
         ? `${secs / 3600}h`
-        : (b.displayName || b.bucketId)!.replace(/\s*limit remaining$/i, "");
+        : (b.name || b.id)!.replace(/\s*limit remaining$/i, "");
   return `${name} ${span}`;
 }
 
-export function windowsFromSummary(summary: QuotaSummary): UsageWindow[] {
+function isGeminiGroup(group: AgyGroup): boolean {
+  if (/\bgemini\b/i.test(group.name || "")) return true;
+  return (group.buckets || []).some((b) =>
+    /\bgemini\b/i.test(`${b.id || ""} ${b.name || ""}`),
+  );
+}
+
+export function windowsFromAgyUsage(
+  groups: AgyGroup[] | undefined,
+  pools: AntigravityPools = "gemini",
+): UsageWindow[] {
+  const selected =
+    pools === "all" ? groups || [] : (groups || []).filter(isGeminiGroup);
   const windows: UsageWindow[] = [];
-  for (const group of summary.groups || []) {
-    const pool = (group.displayName || "Quota").trim();
+  for (const group of selected) {
+    const pool = (group.name || "Quota").trim();
     const rows: UsageWindow[] = [];
     for (const b of group.buckets || []) {
-      if (!b.bucketId && !b.displayName) continue;
+      if (!b.id && !b.name) continue;
       // proto3 JSON drops zero values: a bucket without a fraction is used up
-      const remaining = clampPercent((b.remainingFraction ?? 0) * 100);
+      const remaining = clampPercent((b.remaining_fraction ?? 0) * 100);
       const secs = windowSeconds(b);
       rows.push({
-        id: slug(b.bucketId || `${pool} ${b.displayName}`),
+        id: slug(b.id || `${pool} ${b.name}`),
         label: bucketLabel(pool, b, secs),
         usedPercent: clampPercent(100 - remaining),
         remainingPercent: remaining,
-        resetsAt: b.resetTime,
-        resetAfterSeconds: secondsUntil(b.resetTime),
+        resetsAt: b.reset_time || undefined,
+        resetAfterSeconds: secondsUntil(b.reset_time),
         windowSeconds: secs,
       });
     }
@@ -133,38 +170,62 @@ export function windowsFromSummary(summary: QuotaSummary): UsageWindow[] {
 }
 
 function shortError(err: unknown): string {
-  if (/SUBSCRIPTION_REQUIRED/i.test(String(err))) {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/SUBSCRIPTION_REQUIRED/i.test(msg)) {
     return "Quota summary needs a paid Google AI plan";
+  }
+  if (/not authenticated|unauthenticated|not logged in|login required|run.*agy login/i.test(msg)) {
+    return "Not signed in — run agy login";
   }
   return shortMessage(err);
 }
 
-/** null = no Antigravity login in pi: the card is not shown, as for Kimi and MiniMax. */
-export async function fetchAntigravity(
-  auth?: AuthFile,
-  sources: OAuthSource[] = antigravitySources(loadStores(auth)),
-): Promise<ProviderStatus | null> {
-  if (sources.length === 0) return null;
-  const base = { id: "antigravity" as const, name: "Antigravity", fetchedAt: new Date().toISOString() };
+/** null = `agy` CLI is not installed: the card is not shown, as for Kimi and MiniMax. */
+export async function fetchAntigravity(opts?: {
+  pools?: AntigravityPools;
+  bin?: string | null;
+  run?: AgyRunner;
+}): Promise<ProviderStatus | null> {
+  const bin = opts?.bin !== undefined ? opts.bin : agyBinary();
+  if (!bin) return null;
+  const pools = opts?.pools ?? loadConfig().antigravity.pools;
+  const run = opts?.run ?? runAgyUsage;
+  const base = {
+    id: "antigravity" as const,
+    name: "Antigravity",
+    fetchedAt: new Date().toISOString(),
+  };
   try {
-    const { result, source } = await callWithOAuth(sources, () => googleRefresher, async (cred) => {
-      const [summary, assist] = await Promise.all([
-        post<QuotaSummary>("/v1internal:retrieveUserQuotaSummary", cred.access, {}),
-        post<LoadCodeAssist>("/v1internal:loadCodeAssist", cred.access, {
-          metadata: { ideType: "ANTIGRAVITY", platform: "PLATFORM_UNSPECIFIED", pluginType: "GEMINI" },
-        }).catch(() => null),
-      ]);
-      return { summary, assist };
-    });
-    const windows = windowsFromSummary(result.summary);
-    // currentTier says free-tier even on Google AI Pro; the plan lives in paidTier
-    const plan = result.assist?.paidTier?.name || result.assist?.currentTier?.name;
+    const { stdout, stderr, exitCode } = await run(bin);
+    let parsed: AgyUsageOutput | null = null;
+    try {
+      parsed = JSON.parse(stdout.trim()) as AgyUsageOutput;
+    } catch {
+      // non-JSON error output handled below
+    }
+    if (exitCode !== 0 || (parsed?.status && parsed.status !== "SUCCESS")) {
+      const detail =
+        parsed?.error ||
+        parsed?.response ||
+        stderr.trim() ||
+        stdout.trim() ||
+        `agy usage exited with ${exitCode}`;
+      throw new Error(detail);
+    }
+    if (!parsed) {
+      throw new Error("agy usage returned invalid JSON");
+    }
+    const groups = parsed.command?.data?.groups;
+    const windows = windowsFromAgyUsage(groups, pools);
+    const emptyError =
+      pools === "gemini" && groups?.length
+        ? "No Gemini quota buckets returned"
+        : "No Antigravity quota buckets returned";
     return finalizeProvider({
       ...base,
-      plan,
-      source: source.label,
+      source: "agy",
       ok: windows.length > 0,
-      error: windows.length ? undefined : "No Antigravity quota buckets returned",
+      error: windows.length ? undefined : emptyError,
       windows,
     });
   } catch (err) {

@@ -5,6 +5,7 @@ import { configPath } from "./paths.ts";
 import { DEFAULT_THRESHOLDS, type ProviderId, type Thresholds } from "./types.ts";
 
 export type ResetCreditsDisplay = "all" | "summary";
+export type AntigravityPools = "gemini" | "all";
 
 export interface NotifyConfig {
   /** usage % levels that alert once per crossing */
@@ -37,6 +38,10 @@ export interface AppConfig {
     /** How to show Grok usage-limit resets. Default: "all" */
     resetCreditsDisplay: ResetCreditsDisplay;
   };
+  antigravity: {
+    /** Which quota pools to show: "gemini" (default) or "all" */
+    pools: AntigravityPools;
+  };
   /** Bar number: worst window across providers (default) or their mean */
   summary: "max" | "avg";
   /** Severity colors */
@@ -52,6 +57,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   claude: { accounts: [] },
   openai: { resetCreditsDisplay: "all" },
   xai: { resetCreditsDisplay: "all" },
+  antigravity: { pools: "gemini" },
   summary: "max",
   thresholds: DEFAULT_THRESHOLDS,
   disabled: [],
@@ -62,6 +68,11 @@ export const DEFAULT_CONFIG: AppConfig = {
 function asDisplay(v: unknown): ResetCreditsDisplay {
   if (v === "summary" || v === "all") return v;
   return DEFAULT_CONFIG.openai.resetCreditsDisplay;
+}
+
+function asAntigravityPools(v: unknown): AntigravityPools {
+  if (v === "gemini" || v === "all") return v;
+  return DEFAULT_CONFIG.antigravity.pools;
 }
 
 function expandHome(p: string): string {
@@ -100,6 +111,7 @@ export function loadConfig(path = configPath()): AppConfig {
       claude: { accounts: asAccounts(raw.claude?.accounts) },
       openai: { resetCreditsDisplay: asDisplay(raw.openai?.resetCreditsDisplay) },
       xai: { resetCreditsDisplay: asDisplay(raw.xai?.resetCreditsDisplay) },
+      antigravity: { pools: asAntigravityPools(raw.antigravity?.pools) },
       summary: raw.summary === "avg" ? "avg" : "max",
       thresholds: {
         warn: asNumber(raw.thresholds?.warn, d.thresholds.warn),
