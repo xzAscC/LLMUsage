@@ -218,7 +218,7 @@ describe("fetchAntigravity", () => {
     const okBin = join(dir, "fake-agy");
     writeFileSync(
       okBin,
-      `#!/bin/sh\nif [ "$AGY_CLI_DISABLE_AUTO_UPDATE" != "1" ]; then exit 99; fi\nprintf '%s' '${agyJson()}'\n`,
+      `#!/bin/sh\nif [ "$AGY_CLI_DISABLE_AUTO_UPDATE" != "true" ]; then exit 99; fi\nprintf '%s' '${agyJson()}'\n`,
     );
     chmodSync(okBin, 0o755);
 

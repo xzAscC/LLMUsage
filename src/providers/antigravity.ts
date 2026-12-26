@@ -77,7 +77,8 @@ export async function runAgyUsage(
     stdout: "pipe",
     stderr: "pipe",
     // passive quota polling must not trigger agy's background binary self-updater
-    env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
+    // ("true" works on both agy < 1.6.2 and >= 1.6.2)
+    env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const done = Promise.all([
