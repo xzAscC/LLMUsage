@@ -1,0 +1,16 @@
+src/providers/antigravity.test.ts
+  h_63a16e6ca7d03a 221
+src/providers/antigravity.ts
+  h_63a16e6ca7d03a 80-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97132c3410771eed2a71912543b5ae7f2bb0a6c5",
+  "prompts": {},
+  "humans": {
+    "h_63a16e6ca7d03a": {
+      "author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
