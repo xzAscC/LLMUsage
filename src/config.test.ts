@@ -39,4 +39,17 @@ describe("loadConfig", () => {
     expect(claudeAccountId(accounts[0]!)).toBe("anthropic-osu");
     rmSync(root, { recursive: true, force: true });
   });
+
+  test("antigravity.pools defaults to gemini and accepts all", () => {
+    expect(DEFAULT_CONFIG.antigravity.pools).toBe("gemini");
+    expect(loadConfig("/no/such/config.json").antigravity.pools).toBe("gemini");
+    const root = join(tmpdir(), `cfg-${Date.now()}-agy`);
+    mkdirSync(root, { recursive: true });
+    const path = join(root, "config.json");
+    writeFileSync(path, JSON.stringify({ antigravity: { pools: "all" } }));
+    expect(loadConfig(path).antigravity.pools).toBe("all");
+    writeFileSync(path, JSON.stringify({ antigravity: { pools: "bogus" } }));
+    expect(loadConfig(path).antigravity.pools).toBe("gemini");
+    rmSync(root, { recursive: true, force: true });
+  });
 });

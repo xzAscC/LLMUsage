@@ -16,10 +16,10 @@ process.env.OPENCODE_AUTH_PATH = join(sandbox, "opencode", "auth.json");
 process.env.XDG_STATE_HOME = join(sandbox, "state");
 process.env.XDG_CACHE_HOME = join(sandbox, "cache");
 process.env.XDG_CONFIG_HOME = join(sandbox, "config");
+process.env.AGY_BIN = "";
 for (const k of [
   "ZAI_API_KEY", "Z_AI_API_KEY", "ZHIPUAI_API_KEY", "GLM_API_KEY",
   "MINIMAX_API_KEY", "KIMI_TOKEN", "KIMI_ACCESS_TOKEN",
-  "ANTIGRAVITY_CLIENT_ID", "ANTIGRAVITY_CLIENT_SECRET", "NOAGY_CLIENT_ID", "NOAGY_CLIENT_SECRET",
 ]) {
   delete process.env[k];
 }

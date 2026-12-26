@@ -60,12 +60,6 @@ export interface OAuthSource {
   plan?: string;
   /** OIDC client id stored next to the token (Grok CLI). */
   clientId?: string;
-  /**
-   * The refresh token does not rotate (Google): while the owner runs, a fresh
-   * access token can be got for our own call and thrown away, without
-   * touching the owner's file or its login.
-   */
-  refreshInMemory?: boolean;
   /** Refresh under a lock and write the rotated token back to the owner's file. */
   refresh(refresher: OAuthRefresher, force: boolean): Promise<OAuthCredential | null>;
 }
@@ -374,12 +368,6 @@ export function xaiSources(s: Stores): OAuthSource[] {
   ]);
 }
 
-/** Google Antigravity via the pi-antigravity extension (`/login antigravity`). */
-export function antigravitySources(s: Stores): OAuthSource[] {
-  const src = authFileSource("pi", s.piPath, s.pi, ["antigravity", "google-antigravity"]);
-  return firstLogin([src && { ...src, refreshInMemory: true }]);
-}
-
 function envKeys(names: string[]): ApiKeySource[] {
   return names
     .filter((n) => process.env[n])
@@ -489,14 +477,6 @@ export async function callWithOAuth<T>(
     if (isOAuthExpired(cred) && canRefresh) {
       try {
         cred = (await source.refresh(refresher!, false)) ?? cred;
-      } catch (err) {
-        problems.push(refreshProblem(source, err));
-        continue;
-      }
-    } else if (isOAuthExpired(cred) && !ended && refresher && cred.refresh && source.refreshInMemory) {
-      // the owner runs and keeps its file; use a token of our own for this call
-      try {
-        cred = await refresher(cred);
       } catch (err) {
         problems.push(refreshProblem(source, err));
         continue;
