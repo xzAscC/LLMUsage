@@ -20,6 +20,8 @@ export interface AgyBucket {
   description?: string;
   window?: string;
   remaining_fraction?: number;
+  remaining_amount?: number;
+  disabled?: boolean;
   reset_time?: string;
 }
 
@@ -74,6 +76,8 @@ export async function runAgyUsage(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
+    // passive quota polling must not trigger agy's background binary self-updater
+    env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "1" },
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const done = Promise.all([
@@ -149,8 +153,13 @@ export function windowsFromAgyUsage(
     const rows: UsageWindow[] = [];
     for (const b of group.buckets || []) {
       if (!b.id && !b.name) continue;
-      // proto3 JSON drops zero values: a bucket without a fraction is used up
-      const remaining = clampPercent((b.remaining_fraction ?? 0) * 100);
+      if (b.disabled) continue;
+      // agy emits remaining_fraction: 0 when exhausted and omits it when quota
+      // info is unavailable or amount-based: skip rather than fabricating 100% used
+      if (typeof b.remaining_fraction !== "number" || !Number.isFinite(b.remaining_fraction)) {
+        continue;
+      }
+      const remaining = clampPercent(b.remaining_fraction * 100);
       const secs = windowSeconds(b);
       rows.push({
         id: slug(b.id || `${pool} ${b.name}`),
@@ -174,7 +183,10 @@ function shortError(err: unknown): string {
   if (/SUBSCRIPTION_REQUIRED/i.test(msg)) {
     return "Quota summary needs a paid Google AI plan";
   }
-  if (/not authenticated|unauthenticated|not logged in|login required|run.*agy login/i.test(msg)) {
+  if (/billing plan selection/i.test(msg)) {
+    return "Billing plan selection required — run agy login";
+  }
+  if (/please sign in|not authenticated|unauthenticated|not logged in|login required|authentication failed/i.test(msg)) {
     return "Not signed in — run agy login";
   }
   return shortMessage(err);

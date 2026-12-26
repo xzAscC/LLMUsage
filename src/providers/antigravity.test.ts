@@ -33,8 +33,8 @@ const GROUPS: AgyGroup[] = [
     name: "Claude and GPT models",
     buckets: [
       { id: "3p-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 1 },
-      // remaining_fraction omitted: proto3 zero → used up
-      { id: "3p-5h", name: "Five Hour Limit Remaining", window: "5h", reset_time: in5h },
+      // exhausted fractional buckets serialize explicit 0 in agy usage --json
+      { id: "3p-5h", name: "Five Hour Limit Remaining", window: "5h", reset_time: in5h, remaining_fraction: 0 },
     ],
   },
 ];
@@ -56,7 +56,7 @@ describe("windowsFromAgyUsage", () => {
     ]);
   });
 
-  test("pools=all includes Claude and GPT, and missing remaining_fraction = used up", () => {
+  test("pools=all includes Claude and GPT, and explicit remaining_fraction: 0 = 100% used", () => {
     const ws = windowsFromAgyUsage(GROUPS, "all");
     expect(ws.map((w) => [w.id, w.label, w.usedPercent, w.windowSeconds])).toEqual([
       ["gemini-5h", "Gemini 5h", 60, 18000],
@@ -64,6 +64,21 @@ describe("windowsFromAgyUsage", () => {
       ["3p-5h", "Claude and GPT 5h", 100, 18000],
       ["3p-weekly", "Claude and GPT Weekly", 0, 604800],
     ]);
+  });
+
+  test("skips buckets without remaining_fraction, amount-only buckets, and disabled buckets", () => {
+    const ws = windowsFromAgyUsage([
+      {
+        name: "Gemini Models",
+        buckets: [
+          { id: "gemini-5h", name: "Five Hour Limit Remaining", window: "5h", reset_time: in5h },
+          { id: "gemini-amt", name: "Amount Bucket", window: "5h", remaining_amount: 500 },
+          { id: "gemini-disabled", name: "Disabled", window: "5h", remaining_fraction: 0.5, disabled: true },
+          { id: "gemini-weekly", name: "Weekly Limit Remaining", window: "weekly", reset_time: in7d, remaining_fraction: 0.75 },
+        ],
+      },
+    ]);
+    expect(ws.map((w) => [w.id, w.usedPercent])).toEqual([["gemini-weekly", 25]]);
   });
 
   test("supports proto Duration window strings like 18000s and 604800s", () => {
@@ -139,17 +154,39 @@ describe("fetchAntigravity", () => {
     expect(r!.error).toBe("No Gemini quota buckets returned");
   });
 
-  test("maps unauthenticated CLI errors to a clear sign-in message", async () => {
-    const r = await fetchAntigravity({
+  test("maps signed-out and auth errors without clobbering billing-plan errors", async () => {
+    const signedOut = await fetchAntigravity({
       bin: "/fake/agy",
       run: async () => ({
-        stdout: JSON.stringify({ status: "ERROR", error: "not authenticated" }),
+        stdout: "",
+        stderr: "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.",
+        exitCode: 2,
+      }),
+    });
+    expect(signedOut!.ok).toBe(false);
+    expect(signedOut!.error).toBe("Not signed in — run agy login");
+
+    const authFailed = await fetchAntigravity({
+      bin: "/fake/agy",
+      run: async () => ({
+        stdout: JSON.stringify({ status: "ERROR", error: "authentication failed: expired" }),
         stderr: "",
         exitCode: 1,
       }),
     });
-    expect(r!.ok).toBe(false);
-    expect(r!.error).toBe("Not signed in — run agy login");
+    expect(authFailed!.ok).toBe(false);
+    expect(authFailed!.error).toBe("Not signed in — run agy login");
+
+    const billing = await fetchAntigravity({
+      bin: "/fake/agy",
+      run: async () => ({
+        stdout: "",
+        stderr: "Error: billing plan selection is required; run 'agy login' or launch interactively to select a plan",
+        exitCode: 2,
+      }),
+    });
+    expect(billing!.ok).toBe(false);
+    expect(billing!.error).toBe("Billing plan selection required — run agy login");
   });
 
   test("maps SUBSCRIPTION_REQUIRED to a clear paid-plan message", async () => {
@@ -174,12 +211,15 @@ describe("fetchAntigravity", () => {
     expect(r!.error).toBe("agy usage returned invalid JSON");
   });
 
-  test("runAgyUsage executes a CLI binary and enforces timeout", async () => {
+  test("runAgyUsage disables auto-update, executes a CLI binary, and enforces timeout", async () => {
     const dir = mkdtempSync(join(tmpdir(), "llm-usage-agy-bin-"));
     tempDirs.push(dir);
 
     const okBin = join(dir, "fake-agy");
-    writeFileSync(okBin, `#!/bin/sh\nprintf '%s' '${agyJson()}'\n`);
+    writeFileSync(
+      okBin,
+      `#!/bin/sh\nif [ "$AGY_CLI_DISABLE_AUTO_UPDATE" != "1" ]; then exit 99; fi\nprintf '%s' '${agyJson()}'\n`,
+    );
     chmodSync(okBin, 0o755);
 
     const okRes = await runAgyUsage(okBin, 5000);
