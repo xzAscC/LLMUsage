@@ -1,0 +1,31 @@
+src/index.ts
+  s_169bd76601130d::t_ed105e5c169a34 32
+src/tokens.ts
+  s_169bd76601130d::t_eed86b7eb5aa5c 1,5,13,15,136-137,141-365,373,391,395,413,420,428-451,467,477-486
+src/test-setup.ts
+  s_169bd76601130d::t_e7516c20c282f3 14
+src/tokens.test.ts
+  s_169bd76601130d::t_d02d72f4f644b4 1,3,5-7,9-15,25-120,142-144,154,158-176,179-180,184,189-191,193,195-312
+integrations/quickshell/bar/LuHistory.qml
+  s_169bd76601130d::t_23d4e5f9cb449c 7,28,32-39
+README.md
+  s_169bd76601130d::t_fb4c8ae743fdcd 35,80
+src/paths.ts
+  s_169bd76601130d::t_3417e59977dc6c 66-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "51408b11cd3f624e42ab5d3f3437bb43c24810de",
+  "prompts": {},
+  "sessions": {
+    "s_169bd76601130d": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b95d-7b54-72bc-9e87-749db555ec7a",
+        "model": "gemini-4-neon"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
