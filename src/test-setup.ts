@@ -11,6 +11,7 @@ process.env.CLAUDE_CREDENTIALS_PATH = join(sandbox, "claude", ".credentials.json
 process.env.CLAUDE_PROJECTS_DIR = join(sandbox, "claude", "projects");
 process.env.CODEX_HOME = join(sandbox, "codex");
 process.env.PI_CODING_AGENT_DIR = join(sandbox, "pi");
+process.env.AGY_CONVERSATIONS_DIR = join(sandbox, "gemini", "antigravity-cli", "conversations");
 process.env.GROK_AUTH_PATH = join(sandbox, "grok", "auth.json");
 process.env.OPENCODE_AUTH_PATH = join(sandbox, "opencode", "auth.json");
 process.env.XDG_STATE_HOME = join(sandbox, "state");

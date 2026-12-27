@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * Usage history: token totals from local Claude Code / Codex / pi logs
+ * Usage history: token totals from local Claude Code / Codex / pi / agy logs
  * (stat tiles + trend), and the self-recorded daily peak per window.
  */
 ColumnLayout {
@@ -25,13 +25,18 @@ ColumnLayout {
     }
 
     // tokens per model over the last 7 days, for the agent picked in the trend
+    // (same model name across agents is merged when viewing "All")
     readonly property var modelRows: {
         if (!tokenSeries || !tokenSeries.models) return []
         const n = tokenSeries.days.length
-        return tokenSeries.models
-            .filter(m => source === "All" || m.source === source)
-            .map(m => ({ label: m.label, total: m.days.slice(Math.max(0, n - 7)).reduce((a, b) => a + b, 0) }))
-            .filter(m => m.total > 0)
+        const byLabel = Object.create(null)
+        for (const m of tokenSeries.models) {
+            if (source !== "All" && m.source !== source) continue
+            const total = m.days.slice(Math.max(0, n - 7)).reduce((a, b) => a + b, 0)
+            if (total > 0) byLabel[m.label] = (byLabel[m.label] || 0) + total
+        }
+        return Object.keys(byLabel)
+            .map(label => ({ label, total: byLabel[label] }))
             .sort((a, b) => b.total - a.total)
             .slice(0, 6)
     }

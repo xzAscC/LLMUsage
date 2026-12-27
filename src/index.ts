@@ -29,7 +29,7 @@ Usage:
   llm-usage waybar  [--force] [--max-age=60]   Waybar custom module JSON
   llm-usage notify                             refresh + alert on threshold/exhaustion/pace transitions
   llm-usage history [--days=14] [--csv|--json] daily peak/avg per window (self-recorded)
-  llm-usage tokens  [--days=14] [--csv|--json] daily tokens from Claude Code / Codex / pi logs
+  llm-usage tokens  [--days=14] [--csv|--json] daily tokens from Claude Code / Codex / pi / agy logs
   llm-usage doctor                             credentials, refresh ownership, live check, integration
   llm-usage help
 
