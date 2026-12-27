@@ -228,7 +228,10 @@ interface AgyGenRecord {
  */
 function parseAgyGenMetadata(buf: Uint8Array): AgyGenRecord | null {
   let found = false;
-  let tokens = 0;
+  let inTok = 0;
+  let outTok = 0;
+  let cacheWrite = 0;
+  let cacheRead = 0;
   let model: string | undefined;
   let lastStepIndex: number | undefined;
   let requestId: string | undefined;
@@ -236,10 +239,6 @@ function parseAgyGenMetadata(buf: Uint8Array): AgyGenRecord | null {
   eachPbField(buf, 0, buf.length, (field, wt, start, end) => {
     if (field !== 1 || wt !== 2) return;
     found = true;
-    let inTok = 0;
-    let outTok = 0;
-    let cacheWrite = 0;
-    let cacheRead = 0;
 
     eachPbField(buf, start, end, (f2, wt2, s2, e2) => {
       if (f2 === 4 && wt2 === 2) {
@@ -268,9 +267,9 @@ function parseAgyGenMetadata(buf: Uint8Array): AgyGenRecord | null {
         }
       }
     });
-    tokens = inTok + outTok + cacheWrite + cacheRead;
   });
 
+  const tokens = inTok + outTok + cacheWrite + cacheRead;
   if (!found || !Number.isSafeInteger(tokens) || tokens <= 0) return null;
   return { tokens, model, lastStepIndex, requestId };
 }
@@ -292,7 +291,9 @@ function scanAgyTokens(out: TokenDays, sinceMs: number, models?: ModelDays): voi
     return;
   }
 
-  const seen = new Set<string>();
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  const byRequestId = new Map<string, { tokens: number; model?: string; ts: number; hasStepTs: boolean }>();
   for (const e of entries) {
     if (!e.isFile() || !e.name.endsWith(".db")) continue;
     const dbPath = join(dir, e.name);
@@ -344,11 +345,17 @@ function scanAgyTokens(out: TokenDays, sinceMs: number, models?: ModelDays): voi
         if (!(row.data instanceof Uint8Array)) continue;
         const rec = parseAgyGenMetadata(row.data);
         if (!rec) continue;
+        const stepTime = rec.lastStepIndex !== undefined ? stepTs.get(rec.lastStepIndex) : undefined;
+        const hasStepTs = stepTime !== undefined;
+        const ts = stepTime ?? fallbackTs;
         if (rec.requestId) {
-          if (seen.has(rec.requestId)) continue;
-          seen.add(rec.requestId);
+          const prev = byRequestId.get(rec.requestId);
+          // Prefer exact step timestamps over coarse trajectory/mtime fallbacks regardless of DB order.
+          if (!prev || (!prev.hasStepTs && hasStepTs)) {
+            byRequestId.set(rec.requestId, { tokens: rec.tokens, model: rec.model, ts, hasStepTs });
+          }
+          continue;
         }
-        const ts = (rec.lastStepIndex !== undefined ? stepTs.get(rec.lastStepIndex) : undefined) ?? fallbackTs;
         add(out, ts, "agy", rec.tokens, sinceMs, models, rec.model);
       }
     } catch {
@@ -360,6 +367,10 @@ function scanAgyTokens(out: TokenDays, sinceMs: number, models?: ModelDays): voi
         // ignore close errors
       }
     }
+  }
+
+  for (const r of byRequestId.values()) {
+    add(out, r.ts, "agy", r.tokens, sinceMs, models, r.model);
   }
 }
 

@@ -235,6 +235,58 @@ describe("agy conversation logs", () => {
     expect(data[dayKey(new Date(todaySec * 1000))]?.agy).toBe(850);
   });
 
+  test("prefers exact step timestamp over fallback timestamp across DBs regardless of filename order", () => {
+    const now = Date.now();
+    const todaySec = Math.floor((now - 1800_000) / 1000);
+    const oldSec = Math.floor((now - 10 * 86400_000) / 1000); // outside 3-day window
+
+    // Sorts first ("a-"), lacks steps row, falls back to out-of-window trajectory timestamp.
+    createAgyDb("a-fallback.db", {
+      trajectorySec: oldSec,
+      gens: [{ idx: 0, blob: agyGenBlob({ model: "gemini-4-neon", input: 300, output: 100, requestId: "shared-req" }) }],
+    });
+    // Sorts second ("z-"), has authoritative step timestamp for today.
+    createAgyDb("z-exact.db", {
+      trajectorySec: oldSec,
+      steps: [{ idx: 7, sec: todaySec }],
+      gens: [
+        {
+          idx: 0,
+          blob: agyGenBlob({
+            model: "gemini-4-neon",
+            input: 300,
+            output: 100,
+            lastStepIndex: 7,
+            requestId: "shared-req",
+          }),
+        },
+      ],
+    });
+
+    const data = scanTokens(3, now);
+    expect(data[dayKey(new Date(todaySec * 1000))]?.agy).toBe(400);
+  });
+
+  test("merges split protobuf field 1 chunks without resetting token counters", () => {
+    const now = Date.now();
+    const todaySec = Math.floor((now - 1800_000) / 1000);
+    const chunk1 = pbFieldBytes(1, pbFieldBytes(4, [...pbFieldVarint(2, 120), ...pbFieldVarint(5, 880)]));
+    const chunk2 = pbFieldBytes(1, [
+      ...pbFieldStr(19, "gemini-4-neon"),
+      ...pbFieldBytes(20, [...pbFieldStr(1, "last_step_index"), ...pbFieldStr(2, "4")]),
+      ...pbFieldBytes(20, [...pbFieldStr(1, "request_id"), ...pbFieldStr(2, "split-req")]),
+    ]);
+    createAgyDb("split-pb.db", {
+      steps: [{ idx: 4, sec: todaySec }],
+      gens: [{ idx: 0, blob: new Uint8Array([...chunk1, ...chunk2]) }],
+    });
+
+    const models: ModelDays = {};
+    const data = scanTokens(2, now, models);
+    expect(data[dayKey(new Date(todaySec * 1000))]?.agy).toBe(1000);
+    expect(models[dayKey(new Date(todaySec * 1000))]?.["agy\tgemini-4-neon"]).toBe(1000);
+  });
+
   test("reads uncheckpointed WAL rows even when the base .db mtime is stale", () => {
     const now = Date.now();
     const recentSec = Math.floor((now - 600_000) / 1000);
