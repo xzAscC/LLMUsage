@@ -63,6 +63,13 @@ export function piAuthPath(): string {
   return join(piAgentDir(), "auth.json");
 }
 
+export function agyConversationsDir(): string {
+  return (
+    process.env.AGY_CONVERSATIONS_DIR ||
+    join(homedir(), ".gemini", "antigravity-cli", "conversations")
+  );
+}
+
 export function grokAuthPath(): string {
   return process.env.GROK_AUTH_PATH || join(homedir(), ".grok", "auth.json");
 }

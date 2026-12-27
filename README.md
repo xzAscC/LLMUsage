@@ -32,7 +32,7 @@ No Electron. No cloud account. No global npm install. Just Bun + your existing l
 - **Stale, not blank** — when a refresh fails, the last good reading stays (dimmed, “as of 2h ago”) for up to 3 days
 - **Login end** — a Claude login ends on a fixed date that refreshing does not move; the card warns in the last 3 days (“Login expires in 2 days · run /login”), as Claude Code does
 - **History** — daily peak + mean per window, `llm-usage history` with sparklines / CSV
-- **Local token totals** — tokens per day and per model from Claude Code, Codex and pi session logs (`llm-usage tokens`)
+- **Local token totals** — tokens per day and per model from Claude Code, Codex, pi and agy session logs (`llm-usage tokens`)
 - **Alerts** — fire once per threshold crossing (75/90/95), on exhaustion/reset, optionally on pace deficit
 - **`llm-usage doctor`** — which store each credential comes from, expiry, refresh ownership, live check, integration
 - **Tests**: `bun test` (credential stores are sandboxed; tests never touch your real logins)
@@ -77,7 +77,7 @@ cd LLMUsage
 ./bin/llm-usage status            # table with pace
 ./bin/llm-usage doctor            # where each credential comes from + live check
 ./bin/llm-usage history --days=30 # daily peak/avg sparklines (--csv / --json)
-./bin/llm-usage tokens --days=14  # local tokens from Claude Code / Codex / pi logs
+./bin/llm-usage tokens --days=14  # local tokens from Claude Code / Codex / pi / agy logs
 ./bin/llm-usage json              # structured snapshot
 ./bin/llm-usage waybar            # Waybar custom module JSON
 ./bin/llm-usage notify            # refresh + transition alerts
