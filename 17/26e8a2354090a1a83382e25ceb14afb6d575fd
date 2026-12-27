@@ -1,0 +1,22 @@
+src/tokens.test.ts
+  s_169bd76601130d::t_18191899e58f67 238-289
+src/tokens.ts
+  s_169bd76601130d::t_ecfd5db973b58c 231-234,272,294-296,348-350,352-357,371-373
+  s_169bd76601130d::t_300102d277b04a 374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1726e8a2354090a1a83382e25ceb14afb6d575fd",
+  "prompts": {},
+  "sessions": {
+    "s_169bd76601130d": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2b95d-7b54-72bc-9e87-749db555ec7a",
+        "model": "gemini-4-neon"
+      },
+      "human_author": "xzascc <xudongzhu3944@gmail.com>"
+    }
+  }
+}
